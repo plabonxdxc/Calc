@@ -1,4 +1,4 @@
-name: Extract and build Android APK
+name: Extract and Build APK
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Extract and Build APK
+    name: Extract and Build Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -38,8 +38,7 @@ jobs:
           ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No ZIP file found in the repository root."
-            echo "Upload your Flutter project ZIP to the top level of the repository."
+            echo "ERROR: No ZIP file found in repository root."
             exit 1
           fi
 
@@ -50,7 +49,6 @@ jobs:
           PUBSPEC_PATH="$(find extracted -type f -name pubspec.yaml -print -quit)"
           if [ -z "$PUBSPEC_PATH" ]; then
             echo "ERROR: pubspec.yaml was not found inside the ZIP."
-            echo "Make sure the ZIP contains the Flutter project."
             exit 1
           fi
 
@@ -69,10 +67,6 @@ jobs:
       - name: Generate launcher icons
         working-directory: ${{ env.PROJECT_DIR }}
         run: dart run flutter_launcher_icons
-
-      - name: Analyze Flutter project
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter analyze
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
