@@ -1,0 +1,79 @@
+name: Build APK from ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'clean_calculator_flutter.zip'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Extract and build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Extract Flutter project ZIP
+        shell: bash
+        run: |
+          test -f clean_calculator_flutter.zip || {
+            echo 'clean_calculator_flutter.zip is missing from the repository root.'
+            exit 1
+          }
+          mkdir -p extracted
+          unzip -q clean_calculator_flutter.zip -d extracted
+          PUBSPEC_PATH="$(find extracted -name pubspec.yaml -type f -print -quit)"
+          if [ -z "$PUBSPEC_PATH" ]; then
+            echo 'Could not find pubspec.yaml inside the ZIP.'
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$PUBSPEC_PATH")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Flutter project found at: $PROJECT_DIR"
+
+      - name: Generate Android platform files
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter create --platforms=android --org com.example .
+
+      - name: Install dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter pub get
+
+      - name: Generate launcher icons
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze Flutter project
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter analyze
+
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clean-Calculator-APK
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
