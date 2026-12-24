@@ -1,10 +1,10 @@
-name: Build APK from ZIP
+name: Extract and build Android APK
 
 on:
   push:
     branches: [main]
     paths:
-      - 'clean_calculator_flutter.zip'
+      - '**.zip'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Extract and build Android APK
+    name: Extract and Build APK
     runs-on: ubuntu-latest
 
     steps:
@@ -32,27 +32,35 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Extract Flutter project ZIP
+      - name: Find and extract Flutter project ZIP
         shell: bash
         run: |
-          test -f clean_calculator_flutter.zip || {
-            echo 'clean_calculator_flutter.zip is missing from the repository root.'
-            exit 1
-          }
-          mkdir -p extracted
-          unzip -q clean_calculator_flutter.zip -d extracted
-          PUBSPEC_PATH="$(find extracted -name pubspec.yaml -type f -print -quit)"
-          if [ -z "$PUBSPEC_PATH" ]; then
-            echo 'Could not find pubspec.yaml inside the ZIP.'
+          ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP file found in the repository root."
+            echo "Upload your Flutter project ZIP to the top level of the repository."
             exit 1
           fi
+
+          echo "Using archive: $ZIP_FILE"
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+
+          PUBSPEC_PATH="$(find extracted -type f -name pubspec.yaml -print -quit)"
+          if [ -z "$PUBSPEC_PATH" ]; then
+            echo "ERROR: pubspec.yaml was not found inside the ZIP."
+            echo "Make sure the ZIP contains the Flutter project."
+            exit 1
+          fi
+
           PROJECT_DIR="$(dirname "$PUBSPEC_PATH")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Flutter project found at: $PROJECT_DIR"
 
       - name: Generate Android platform files
         working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter create --platforms=android --org com.example .
+        run: flutter create --platforms=android .
 
       - name: Install dependencies
         working-directory: ${{ env.PROJECT_DIR }}
